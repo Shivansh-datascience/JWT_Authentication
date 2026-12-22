@@ -3,9 +3,9 @@ import os
 from dotenv import load_dotenv
 import uvicorn
 from pathlib import Path
-from fastapi import FastAPI
+from fastapi import FastAPI , Depends , Header
 from fastapi.responses import JSONResponse
-from fastapi.security.oauth2 import OAuth2PasswordBearer  
+from fastapi.security.oauth2 import OAuth2PasswordBearer ,OAuth2PasswordRequestForm #can be used in production based for Security Application
 from fastapi.exceptions import HTTPException
 from fastapi.routing import APIRouter
 from .jwt_model import  create_web_token, verify_web_token
@@ -18,14 +18,16 @@ class LoginSchema(BaseModel):
     password : str
 routers = APIRouter()
 
+oauth2_schema = OAuth2PasswordBearer(tokenUrl="login") #token url where we are defining this in API EndPoint
+
 @routers.post("/login")
-def login(schema : LoginSchema)->JSONResponse:
+def login(form_data : OAuth2PasswordRequestForm = Depends())->JSONResponse:
     """
     """
-    if schema.username == "admin" and schema.password == "123":
+    if form_data.username == "admin" and form_data.password == "123":
 
         #verified user with success then now generate token
-        token = create_web_token(user_id=schema.username)
+        token = create_web_token(user_id=form_data.username)
 
         return {
             "Login Verification Status":"Success",
@@ -40,15 +42,14 @@ def login(schema : LoginSchema)->JSONResponse:
 
 #after successfull login for user role as admin
 @routers.get("/Profile")
-def get_user_profile(authorization: str)->JSONResponse:
+def get_user_profile(token :str = Depends(oauth2_schema))->JSONResponse:
     """
     """
-    if not authorization:
+    if not token:
         raise HTTPException(
             status_code=400,
             detail="Invalid Request"
         )
-    token = authorization.split(" ")[1]
 
     user_data = verify_web_token(token)
 
