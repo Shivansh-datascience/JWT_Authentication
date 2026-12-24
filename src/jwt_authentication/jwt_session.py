@@ -26,32 +26,42 @@ def login(form_data : OAuth2PasswordRequestForm = Depends())->JSONResponse:
     """
     if form_data.username == "admin" and form_data.password == "123":
 
-        #verified user with success then now generate token
         token = create_web_token(user_id=form_data.username)
 
         return {
-            "Login Verification Status":"Success",
-            "token":token,
-            "token_type":"bearer"
+            "access_token": token,
+            "token_type": "bearer"
         }
-    else:
-        return HTTPException(
+
+        print("Username:", repr(form_data.username))
+        print("Password received:", bool(form_data.password))
+
+    raise HTTPException(
+        status_code=401,
+        detail="Invalid Credentials"
+    )
+
+#get the verification from Users with JWT Token
+def get_current_user(token : str = Depends(oauth2_schema)):
+
+    user_data = verify_web_token(token)
+    if not user_data:
+        raise HTTPException(
             status_code=401,
             detail="Invalid Credentials"
         )
+    return user_data
 
 #after successfull login for user role as admin
 @routers.get("/Profile")
-def get_user_profile(token :str = Depends(oauth2_schema))->JSONResponse:
+def get_user_profile(customer_data : str = Depends(get_current_user))->JSONResponse:
     """
     """
-    if not token:
+    if not customer_data:
         raise HTTPException(
             status_code=400,
             detail="Invalid Request"
         )
-
-    user_data = verify_web_token(token)
 
     return {
         "User":user_data,
@@ -59,7 +69,7 @@ def get_user_profile(token :str = Depends(oauth2_schema))->JSONResponse:
 
 app.include_router(routers)
 
-if __name__ == "main":
+if __name__ == "__main__":
     uvicorn.run(app,host="127.0.0.1",port=8000)
 
 
